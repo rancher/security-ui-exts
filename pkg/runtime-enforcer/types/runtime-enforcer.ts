@@ -94,6 +94,7 @@ export interface ViolationRecord {
   podName?: string;
   containerName?: string;
   executablePath?: string;
+  foreignRoot?: boolean;
   nodeName?: string;
   action?: string;
   workloadName?: string;

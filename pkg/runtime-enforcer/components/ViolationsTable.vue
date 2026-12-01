@@ -20,15 +20,22 @@ const selectedRows = ref<any[]>([]);
 
 const rows = ref<any[]>([]);
 
+// Hide until the backend's periodic status sync drops them; allow-listing never resolves foreign-root violations.
+function isAllowed(violation: ViolationRecord) {
+  const allowed = props.policy?.spec?.rulesByContainer?.[violation.containerName || '']?.executables?.allowed || [];
+
+  return !violation.foreignRoot && allowed.includes(violation.executablePath);
+}
+
 watchEffect(() => {
   const violations = props.violations || [];
 
-  rows.value = violations.map((violation, index) => {
+  rows.value = violations.filter((violation) => !isAllowed(violation)).map((violation) => {
     const containerName = violation.containerName || '';
     const executablePath = violation.executablePath || '';
 
     return {
-      id:                     `${ containerName }-${ executablePath }-${ index }`,
+      id:                     String(violation.id),
       executable:             executablePath || '-',
       occurrences:            violation.occurrences ?? '-',
       container:              containerName || '-',

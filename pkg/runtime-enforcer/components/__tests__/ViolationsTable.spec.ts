@@ -1,3 +1,4 @@
+import { nextTick, reactive } from 'vue';
 import { mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import ViolationsTable from '../ViolationsTable.vue';
@@ -89,6 +90,7 @@ describe('ViolationsTable.vue', () => {
   it('maps violation records into table rows', () => {
     const violations = [
       {
+        id:                     0,
         containerName:          'nginx',
         executablePath:         '/usr/bin/curl-ext',
         occurrences:            60,
@@ -104,7 +106,7 @@ describe('ViolationsTable.vue', () => {
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toEqual({
-      id:                     'nginx-/usr/bin/curl-ext-0',
+      id:                     '0',
       executable:             '/usr/bin/curl-ext',
       occurrences:            60,
       container:              'nginx',
@@ -120,6 +122,61 @@ describe('ViolationsTable.vue', () => {
   it('renders an empty row set when there are no violations', () => {
     const wrapper = createWrapper({ violations: [] });
     const sortableTable = wrapper.findComponent({ name: 'SortableTable' });
+
+    expect(sortableTable.props('rows')).toHaveLength(0);
+  });
+
+  it('hides violations whose executable is already allowed for that container', () => {
+    const policy = {
+      allowExecutables: jest.fn(),
+      spec:             { rulesByContainer: { nginx: { executables: { allowed: ['/usr/bin/curl-ext'] } } } },
+    };
+    const violations = [
+      {
+        id: 1, containerName: 'nginx', executablePath: '/usr/bin/curl-ext'
+      },
+      {
+        id: 2, containerName: 'sidecar', executablePath: '/usr/bin/curl-ext'
+      },
+      {
+        id: 3, containerName: 'nginx', executablePath: '/bin/oauth2-proxy'
+      },
+    ];
+
+    const wrapper = createWrapper({ policy, violations });
+    const rows = wrapper.findComponent({ name: 'SortableTable' }).props('rows');
+
+    expect(rows.map((r: any) => r.id)).toEqual(['2', '3']);
+  });
+
+  it('keeps foreign-root violations even when their executable is allowed', () => {
+    const policy = {
+      allowExecutables: jest.fn(),
+      spec:             { rulesByContainer: { nginx: { executables: { allowed: ['/usr/bin/curl-ext'] } } } },
+    };
+    const violations = [{
+      containerName: 'nginx', executablePath: '/usr/bin/curl-ext', foreignRoot: true
+    }];
+
+    const wrapper = createWrapper({ policy, violations });
+
+    expect(wrapper.findComponent({ name: 'SortableTable' }).props('rows')).toHaveLength(1);
+  });
+
+  it('hides a violation as soon as its executable is added to the allowed list', async() => {
+    const policy = reactive({
+      allowExecutables: jest.fn(),
+      spec:             { rulesByContainer: { nginx: { executables: { allowed: [] as string[] } } } },
+    });
+    const violations = [{ containerName: 'nginx', executablePath: '/usr/bin/curl-ext' }];
+
+    const wrapper = createWrapper({ policy, violations });
+    const sortableTable = wrapper.findComponent({ name: 'SortableTable' });
+
+    expect(sortableTable.props('rows')).toHaveLength(1);
+
+    policy.spec.rulesByContainer.nginx.executables.allowed.push('/usr/bin/curl-ext');
+    await nextTick();
 
     expect(sortableTable.props('rows')).toHaveLength(0);
   });
@@ -143,8 +200,12 @@ describe('ViolationsTable.vue', () => {
   it('calls policy.allowExecutables with all selected rows when the bulk Allow button is clicked', async() => {
     const allowExecutables = jest.fn();
     const violations = [
-      { containerName: 'nginx', executablePath: '/usr/bin/curl-ext' },
-      { containerName: 'nginx', executablePath: '/usr/sbin/nginx-controller' },
+      {
+        id: 1, containerName: 'nginx', executablePath: '/usr/bin/curl-ext'
+      },
+      {
+        id: 2, containerName: 'nginx', executablePath: '/usr/sbin/nginx-controller'
+      },
     ];
 
     const wrapper = createWrapper({ policy: { allowExecutables }, violations });
@@ -164,8 +225,12 @@ describe('ViolationsTable.vue', () => {
   it('keeps the selection when SortableTable mutates the array it emitted', async() => {
     const allowExecutables = jest.fn();
     const violations = [
-      { containerName: 'nginx', executablePath: '/usr/bin/curl-ext' },
-      { containerName: 'nginx', executablePath: '/usr/sbin/nginx-controller' },
+      {
+        id: 1, containerName: 'nginx', executablePath: '/usr/bin/curl-ext'
+      },
+      {
+        id: 2, containerName: 'nginx', executablePath: '/usr/sbin/nginx-controller'
+      },
     ];
 
     const wrapper = createWrapper({ policy: { allowExecutables }, violations });

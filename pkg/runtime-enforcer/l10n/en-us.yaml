@@ -440,8 +440,8 @@ runtimeEnforcer:
         single: Allow executable
         bulk: Allow executables
       banner:
-        single: This will create a new entry in the list of allowed executables, but will not erase the history of violations that happened so far on this executable.
-        bulk: This will create new entries in the list of allowed executables, but will not erase the history of violations that happened so far on these executables.
+        single: This will create a new entry in the list of allowed executables and will erase the history of violations that happened so far on this executable.
+        bulk: This will create new entries in the list of allowed executables and will erase the history of violations that happened so far on these executables.
       confirm:
         single: Are you sure you want to add the <b>{path}</b> executable to the list of allowed executables?
         bulk: Are you sure you want to add the <b>selected executables ({count})</b> to the allowed list?
