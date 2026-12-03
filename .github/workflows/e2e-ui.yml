@@ -385,7 +385,6 @@ jobs:
       - name: Build and serve extension from source
         if: env.UI_FROM == 'source'
         run: |
-          npm install -g yarn
           yarn install --frozen-lockfile
           VERSION=0.0.1 yarn build-pkg vulnerability-scanner
           nohup yarn serve-pkgs > serve-pkgs.log 2>&1 &
