@@ -172,12 +172,15 @@ export default class WorkloadPolicyProposal extends SteveModel {
     });
   }
 
-  allowExecutables(targets) {
+  allowExecutables(targets, returnFocusSelector) {
     this.$dispatch('promptModal', {
-      component:      'AllowExecutableDialog',
-      resources:      [this],
-      componentProps: { targets },
-      modalWidth:     '640',
+      component:                            'AllowExecutableDialog',
+      resources:                            [this],
+      componentProps:                       { targets },
+      modalWidth:                           '640',
+      // Allowing hides the row (and clears the selection), so the opener may be gone when the dialog closes.
+      returnFocusSelector,
+      returnFocusFirstIterableNodeSelector: '.violations-table',
     });
   }
 

@@ -18,6 +18,7 @@ import { WORKLOAD_KIND_TO_TYPE_MAPPING } from '@shell/config/types';
 import AllowedExecutablesTable from '@runtime-enforcer/components/AllowedExecutablesTable.vue';
 import NodesEnforcementTable from '@runtime-enforcer/components/NodesEnforcementTable.vue';
 import ViolationsTable from '@runtime-enforcer/components/ViolationsTable.vue';
+import { activeViolations } from '@runtime-enforcer/utils/allow';
 
 const props = defineProps<{
   value: any;
@@ -32,6 +33,7 @@ const route = useRoute();
 const { t } = useI18n(store);
 
 const canUpdate = computed(() => policy.canUpdate);
+const violations = computed(() => activeViolations(policy));
 
 onMounted(async() => {
   if (!policy.workloadRef?.workloadName && !policy.workloadRef?.workloadType) {
@@ -98,7 +100,7 @@ const metaProperties = computed<MetadataProperty[]>(() => [
   {
     type:  'text',
     label: t('runtimeEnforcer.activePolicy.masthead.violations'),
-    value: `${ policy.activeViolationCount ?? 0 }`,
+    value: `${ violations.value.length }`,
   },
   {
     type:  'text',
@@ -207,7 +209,7 @@ const metaProperties = computed<MetadataProperty[]>(() => [
         >
           <ViolationsTable
               :policy="policy"
-              :violations="policy.status?.violations"
+              :violations="violations"
               :image-map="policy.workloadRef?.imageMap"
           />
         </Tab>

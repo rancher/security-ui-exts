@@ -20,17 +20,10 @@ const selectedRows = ref<any[]>([]);
 
 const rows = ref<any[]>([]);
 
-// Hide until the backend's periodic status sync drops them; allow-listing never resolves foreign-root violations.
-function isAllowed(violation: ViolationRecord) {
-  const allowed = props.policy?.spec?.rulesByContainer?.[violation.containerName || '']?.executables?.allowed || [];
-
-  return !violation.foreignRoot && allowed.includes(violation.executablePath);
-}
-
 watchEffect(() => {
   const violations = props.violations || [];
 
-  rows.value = violations.filter((violation) => !isAllowed(violation)).map((violation) => {
+  rows.value = violations.map((violation) => {
     const containerName = violation.containerName || '';
     const executablePath = violation.executablePath || '';
 
@@ -113,7 +106,7 @@ function onSelectionChange(selected: any[]) {
 }
 
 function allowExecutable(row: any) {
-  props.policy.allowExecutables([row]);
+  props.policy.allowExecutables([row], `[data-testid="violations-allow-${ row.id }"]`);
 }
 
 function allowSelected() {
@@ -121,12 +114,13 @@ function allowSelected() {
     return;
   }
 
-  props.policy.allowExecutables(selectedRows.value);
+  props.policy.allowExecutables(selectedRows.value, '[data-testid="violations-allow-selected"]:not([disabled])');
 }
 </script>
 
 <template>
   <SortableTable
+      class="violations-table"
       :table-views-layout="false"
       key-field="id"
       :rows="rows"
@@ -141,6 +135,7 @@ function allowSelected() {
     <template #header-left>
       <div class="table-top-left">
         <RcButton
+            data-testid="violations-allow-selected"
             variant="primary"
             size="medium"
             :disabled="!selectedRows.length"
@@ -197,6 +192,7 @@ function allowSelected() {
     <template #col:allow="{ row }">
       <td class="allow-col">
         <RcButton
+            :data-testid="`violations-allow-${ row.id }`"
             variant="secondary"
             @click="allowExecutable(row)"
         >

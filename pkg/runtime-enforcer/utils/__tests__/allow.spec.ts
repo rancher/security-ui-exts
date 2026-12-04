@@ -1,4 +1,4 @@
-import { allowExecutables } from '../allow';
+import { activeViolations, allowExecutables } from '../allow';
 
 const createPolicy = (spec: any = {}) => ({
   spec,
@@ -52,5 +52,39 @@ describe('allowExecutables', () => {
     ])).rejects.toBe(error);
 
     expect(policy.spec.rulesByContainer).toEqual({ nginx: { executables: { allowed: ['/usr/bin/curl'] } } });
+  });
+});
+
+describe('activeViolations', () => {
+  const violations = [
+    {
+      id: 1, containerName: 'nginx', executablePath: '/usr/bin/curl'
+    },
+    {
+      id: 2, containerName: 'sidecar', executablePath: '/usr/bin/curl'
+    },
+    {
+      id: 3, containerName: 'nginx', executablePath: '/bin/sh'
+    },
+    {
+      id: 4, containerName: 'nginx', executablePath: '/usr/bin/curl', foreignRoot: true
+    },
+  ];
+
+  it('hides violations whose executable is allowed for their container, except foreign-root ones', () => {
+    const policy = {
+      spec:   { rulesByContainer: { nginx: { executables: { allowed: ['/usr/bin/curl'] } } } },
+      status: { violations },
+    };
+
+    expect(activeViolations(policy).map((v) => v.id)).toEqual([2, 3, 4]);
+  });
+
+  it('returns every violation when nothing is allowed', () => {
+    expect(activeViolations({ spec: {}, status: { violations } })).toEqual(violations);
+  });
+
+  it('returns no violations when the policy has no status yet', () => {
+    expect(activeViolations({ spec: {} })).toEqual([]);
   });
 });
