@@ -1,11 +1,8 @@
 name: Move linked issues to QA test
 
-# pull_request_target so PRs from forks get the OIDC token the Vault login needs.
-# Safe because the job never checks out or runs code from the pull request.
+# Runs on push so that PRs from forks still get the OIDC token for the Vault login.
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
-    types:
-      - closed
+  push:
     branches:
       - main
 
@@ -14,7 +11,7 @@ permissions: {}
 jobs:
   move-to-qa-test:
     name: Move linked issues to QA test
-    if: github.repository == 'rancher/security-ui-exts' && github.event.pull_request.merged == true
+    if: github.repository == 'rancher/security-ui-exts'
     runs-on: ubuntu-latest
     permissions:
       issues: read
@@ -41,7 +38,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           READ_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           # SUSE Security Rancher UI board (rancher project 143): project, Status field and its "QA test" option
           PROJECT_ID: PVT_kwDOAI6QIs4BVZGh
           STATUS_FIELD_ID: PVTSSF_lADOAI6QIs4BVZGhzhQ1Nvo
@@ -50,6 +46,14 @@ jobs:
           set -euo pipefail
           owner="${GITHUB_REPOSITORY%/*}"
           repo="${GITHUB_REPOSITORY#*/}"
+
+          pr_number=$(GH_TOKEN="$READ_TOKEN" gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].number // empty')
+
+          if [ -z "$pr_number" ]; then
+            echo "No merged pull request for $GITHUB_SHA"
+            exit 0
+          fi
 
           # Merging doesn't close issues here (repo setting is off), so a closed issue implies already verified by QA
           merged_issues=$(GH_TOKEN="$READ_TOKEN" gh api graphql \
@@ -60,7 +64,7 @@ jobs:
                 }
               }
             }' \
-            -f owner="$owner" -f repo="$repo" -F pr="$PR_NUMBER" \
+            -f owner="$owner" -f repo="$repo" -F pr="$pr_number" \
             --jq '[.data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.state == "OPEN")]')
 
           if [ "$merged_issues" = "[]" ]; then
