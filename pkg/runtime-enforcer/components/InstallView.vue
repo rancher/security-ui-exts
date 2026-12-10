@@ -30,7 +30,7 @@ import {
 } from '@runtime-enforcer/types';
 import { handleGrowl } from '@runtime-enforcer/utils/handle-growl';
 import { refreshCharts, getLatestVersion } from '@runtime-enforcer/utils/chart';
-import { CATALOG, SECRET, NAMESPACE as NAMESPACE_TYPE } from '@shell/config/types';
+import { AUTH_TYPE, CATALOG, SECRET, NAMESPACE as NAMESPACE_TYPE } from '@shell/config/types';
 
 const store = useStore();
 const router = useRouter();
@@ -65,7 +65,7 @@ const registryUrl = ref(CHART_REGISTRY_URL);
 const initStepIndex = ref(0);
 const maxStepNum = ref(1);
 const auth = reactive({
-  authSecret:            '',
+  authSecret:            null,
   secret:                '',
   caBundle:              '',
   insecurePlainHttp:     false,
@@ -74,6 +74,9 @@ const auth = reactive({
   password:              '',
 });
 const allSecrets = ref([]);
+// Last SelectOrCreateAuthSecret selection; keeps "create" options selected when the component emits a null value.
+// Defaults to "Create an HTTP Basic Auth Secret" when no existing secret is selected
+const authPreSelect = ref({ selected: AUTH_TYPE._BASIC });
 const duplicatedAuthSecretKey = ref('');
 const secretCreateHook = ref(null);
 const certManagerNamespace = ref(CERT_MANAGER_REPOS.NAMESPACE);
@@ -830,7 +833,10 @@ function registerSecretHook(hookFunction) {
   secretCreateHook.value = hookFunction;
 }
 
-function onAuthInputChange({ publicKey, privateKey } = {}) {
+function onAuthInputChange(authVal = {}) {
+  const { publicKey, privateKey } = authVal;
+
+  authPreSelect.value = authVal;
   auth.username = publicKey || '';
   auth.password = privateKey || '';
 }
@@ -985,6 +991,7 @@ onMounted(async() => {
               :allow-ssh="false"
               generate-name="clusterrepo-appco-auth-"
               :cache-secrets="true"
+              :pre-select="authPreSelect"
               @inputauthval="onAuthInputChange"
             />
 
