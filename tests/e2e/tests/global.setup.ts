@@ -54,6 +54,19 @@ setup('Perform Login Action', async({ page }) => {
     console.log('✓ Login successful');
   });
 
+  // Rancher Prime 2.16+ shows a "Welcome to Rancher Prime / What's new" dialog on first login. Its overlay
+  // intercepts every click until it is closed. Older versions show nothing, so this step is optional.
+  await setup.step('Close the welcome dialog if it appears', async() => {
+    const closeButton = page.locator('#modals').getByRole('button', { name: 'Close', exact: true });
+
+    try {
+      await closeButton.click({ timeout: 15_000 });
+      console.log('✓ Closed the welcome dialog');
+    } catch {
+      console.log('→ No welcome dialog');
+    }
+  });
+
   await setup.step('Save authentication state', async() => {
     await page.context().storageState({ path: authFile });
     console.log(`✓ Auth state saved to ${authFile}`);
