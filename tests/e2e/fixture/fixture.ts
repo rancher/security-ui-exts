@@ -6,6 +6,7 @@ import { test as base, expect } from '@playwright/test';
 import {
   DashboardPage,
   ImagesPage,
+  ImageDetailsPage,
   WorkloadsScanPage,
   RegistriesPage,
   VexManagementPage,
@@ -15,6 +16,7 @@ import {
 type PageObjects = {
   dashboardPage: DashboardPage;
   imagesPage: ImagesPage;
+  imageDetailsPage: ImageDetailsPage;
   workloadsScanPage: WorkloadsScanPage;
   registriesPage: RegistriesPage;
   vexManagementPage: VexManagementPage;
@@ -65,6 +67,10 @@ export const test = base.extend<PageObjects>({
 
   imagesPage: async({ page }, use) => {
     await use(new ImagesPage(page));
+  },
+
+  imageDetailsPage: async({ page }, use) => {
+    await use(new ImageDetailsPage(page));
   },
 
   workloadsScanPage: async({ page }, use) => {

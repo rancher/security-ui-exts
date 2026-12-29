@@ -146,3 +146,34 @@ reference and is not paginated, so the sort covers every row. Image references r
   6. ungroup
     - expect: After unchecking 'Group by repository' it is unchecked, the Image reference and Digest headers are back, Vulnerabilities is gone, and image rows are visible
     - expect: Note: Do not assert row or group counts
+
+#### 1.8. most severe panel lists each CVE and package once
+
+**File:** `tests/ui/images.spec.ts`
+
+**Tags:** @ui @needs-data
+
+Regression test for #849: the "Most severe, affecting vulnerabilities" panel on the image details page listed the
+same CVE and package more than once. The panel always renders 5 rows and pads with empty placeholder rows; it leaves
+out suppressed vulnerabilities and keeps one row per CVE + package (the table below keeps one per CVE + package +
+installed version). The same CVE can legitimately appear for different packages, so compare the pair.
+
+**Steps:**
+  1. Navigate to /imageScanner/images and open the first image
+    - expect: At least one image row is visible
+    - expect: After clicking the first row's image reference link, the URL matches `imageScanner/images/<namespace>/<name>` and the heading starts with 'Image:'
+    - expect: The panel 'Most severe, affecting vulnerabilities' is visible
+  2. Read the panel rows
+    - expect: Each real row gives a CVE ID (its link text) and a package name; empty placeholder rows are ignored
+  3. the panel lists at least one vulnerability
+    - expect: At least one row was read (hard check, steps 4-6 compare against it)
+  4. the panel lists at most 5 vulnerabilities
+    - expect: No more than 5 rows
+  5. no CVE and package pair is listed twice
+    - expect: No two rows share the same (CVE ID, package) pair
+  6. suppressed vulnerabilities are not in the panel (skipped, with a message, if Exploitability = Suppressed returns no rows)
+    - expect: Choose 'Suppressed' in the vulnerabilities table's 'Exploitability' filter; the table is not paginated, so all rows are shown
+    - expect: If the table shows 'There are no rows to show.', skip the step with a message - do not invent data
+    - expect: Otherwise read the (CVE ID, package) pairs of the rows, then choose 'Affected' and drop the pairs that are also affected (same CVE and package, different installed version, so the panel may list them)
+    - expect: None of the remaining suppressed pairs is in the panel
+    - expect: Note: The filter only changes client-side table state; never click Download or any row action

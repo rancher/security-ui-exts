@@ -206,4 +206,62 @@ test.describe('Images', { tag: '@ui' }, () => {
       await expect.soft(errors.filter((message) => message.includes('imageReference'))).toEqual([]);
     });
   });
+
+  // Regression for #849: the "Most severe" panel listed the same CVE and package more than once. The same CVE can
+  // appear for different packages, so the (CVE, package) pair is compared. Filtering the table is client-side only.
+  test('most severe panel lists each CVE and package once', { tag: '@needs-data' }, async({ imagesPage, imageDetailsPage }) => {
+    await imagesPage.open();
+    const { mostSeverePanel, mostSevereRows } = imageDetailsPage;
+    const key = ({ cve, pkg }: { cve: string; pkg: string }) => `${ cve } | ${ pkg }`;
+
+    await test.step('open the first image', async() => {
+      await expect(imagesPage.table.rows.first()).toBeVisible();
+      await imagesPage.openFirstImage();
+      await imageDetailsPage.expectLoaded();
+      await expect.soft(imageDetailsPage.page).toHaveURL(/imageScanner\/images\/[^/]+\/[^/#]+/);
+      await expect(mostSeverePanel).toBeVisible();
+    });
+
+    const panelKeys = await test.step('read the panel rows', async() => {
+      // The panel is padded with empty rows until the report has loaded, so wait for a real row before reading.
+      await expect(mostSevereRows.first()).toBeVisible();
+
+      return (await imageDetailsPage.mostSeverePairs()).map(key);
+    });
+
+    await test.step('the panel lists at least one vulnerability', async() => {
+      // Hard: the checks below compare against these rows.
+      await expect(panelKeys, 'rows read from the "Most severe" panel').not.toHaveLength(0);
+    });
+
+    await test.step('the panel lists at most 5 vulnerabilities', async() => {
+      await expect.soft(panelKeys.length).toBeLessThanOrEqual(5);
+    });
+
+    await test.step('no CVE and package pair is listed twice', async() => {
+      const duplicates = panelKeys.filter((entry, i) => panelKeys.indexOf(entry) !== i);
+
+      await expect.soft(duplicates, 'CVE | package pairs listed more than once').toEqual([]);
+    });
+
+    await test.step('suppressed vulnerabilities are not in the panel', async(step) => {
+      await imageDetailsPage.filterExploitability('Suppressed');
+      await expect(imageDetailsPage.exploitabilityFilter).toContainText('Suppressed');
+      // Passes on the empty state too, and cannot pass early on the unfiltered rows (they say "Affected").
+      await expect(imageDetailsPage.exploitabilityCellsOtherThan('Suppressed')).toHaveCount(0);
+      const suppressed = (await imageDetailsPage.tablePairs()).map(key);
+
+      step.skip(suppressed.length === 0, 'The first image has no suppressed vulnerabilities, so there is nothing to compare');
+
+      // The panel keeps one row per CVE + package, the table one per CVE + package + installed version. A pair that is
+      // suppressed in one version but affected in another still affects the image, so the panel may list it.
+      await imageDetailsPage.filterExploitability('Affected');
+      await expect(imageDetailsPage.exploitabilityFilter).toContainText('Affected');
+      await expect(imageDetailsPage.exploitabilityCellsOtherThan('Affected')).toHaveCount(0);
+      const affected = new Set((await imageDetailsPage.tablePairs()).map(key));
+      const onlySuppressed = suppressed.filter((entry) => !affected.has(entry));
+
+      await expect.soft(panelKeys.filter((entry) => onlySuppressed.includes(entry)), 'suppressed pairs listed in the panel').toEqual([]);
+    });
+  });
 });

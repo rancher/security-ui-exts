@@ -59,6 +59,12 @@ export class ImagesPage {
     await this.page.goto(this.url);
   }
 
+  // Opens the details page of the first image row (its first link is the image reference). Follow with
+  // imageDetailsPage.expectLoaded().
+  async openFirstImage() {
+    await this.table.rowLink(0).click();
+  }
+
   // Start listening before open()/goto(): the list request fires during page load.
   // Matches the list URL only (not .../vulnerabilityreports/<ns>/<name>). Query params are left out of the
   // predicate on purpose, so a regression fails on the caller's assertion instead of timing out.
