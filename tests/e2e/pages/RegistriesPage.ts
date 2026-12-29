@@ -13,6 +13,8 @@ export class RegistriesPage {
   // Rendered only once at least one scan job exists.
   readonly latestStatusUpdatesPanel: Locator;
   readonly statusDistributionPanel: Locator;
+  // Real entries only: the panel pads itself to 5 slots with empty `.registry-status-record` placeholders.
+  readonly statusUpdateEntries: Locator;
 
   readonly registryFilter: Locator;
   readonly uriFilter: Locator;
@@ -64,6 +66,8 @@ export class RegistriesPage {
 
     this.latestStatusUpdatesPanel = main.getByText('Latest status updates', { exact: true });
     this.statusDistributionPanel = main.getByText('Status distribution', { exact: true });
+    // No role, label or test id on the entries; the CSS class is the only hook. Placeholders have no link.
+    this.statusUpdateEntries = main.locator('.registry-status-record').filter({ has: page.getByRole('link') });
 
     this.registryFilter = filterTextbox(main, 'Registry');
     this.uriFilter = filterTextbox(main, 'URI');
@@ -112,6 +116,13 @@ export class RegistriesPage {
     };
   }
 
+  // Standard start of a test: navigate and wait for the heading. Use goto() instead when something
+  // (a listener, a route) must be set up before the page loads.
+  async open() {
+    await this.goto();
+    await this.expectLoaded();
+  }
+
   async goto() {
     await this.page.goto(this.url);
   }
@@ -129,5 +140,53 @@ export class RegistriesPage {
   async openFirstRegistry() {
     await this.table.rowLink(0).click();
     await expect(this.detail.heading).toBeVisible();
+  }
+
+  // Table columns: 0 Registry, 1 Namespace, 2 URI, 3 Repositories, 4 Scan interval, 5 Status, 6 Progress, 7 Previous scan.
+  // `id` is "<namespace>/<name>".
+  registryRow(id: string) {
+    const checkbox = this.page.getByRole('checkbox', { name: `Table row selection checkbox for item ${ id }`, exact: true });
+    const row = this.page.getByRole('main').getByRole('row').filter({ has: checkbox });
+    const status = row.getByTestId(/^sortable-cell-\d+-5$/);
+    const progress = row.getByTestId(/^sortable-cell-\d+-6$/);
+    const previousScan = row.getByTestId(/^sortable-cell-\d+-7$/);
+
+    // The hover target and its tooltip have no role or test id: `.text-with-pop` is the value and
+    // `.message-hover-overlay` is a CSS-hover overlay that is always in the DOM (display:none until hover).
+    return {
+      row,
+      status,
+      progress,
+      progressValue:       progress.locator('.text-with-pop'),
+      progressTooltip:     progress.locator('.message-hover-overlay'),
+      previousScan,
+      previousScanValue:   previousScan.locator('.text-with-pop'),
+      previousScanTooltip: previousScan.locator('.message-hover-overlay'),
+    };
+  }
+
+  // The tooltip is pure CSS `:hover`, so any re-render or layout shift (live table updates) drops it.
+  // Re-hover until it is visible instead of relying on a single hover.
+  async showTooltip(value: Locator, tooltip: Locator) {
+    await expect(async() => {
+      await value.hover();
+      await expect(tooltip).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+  }
+
+  // The "Latest status updates" entries as { id: "<namespace>/<name>", status } (the badge after the ">").
+  async readStatusUpdates(): Promise<{ id: string; status: string }[]> {
+    const entries: { id: string; status: string }[] = [];
+
+    for (const entry of await this.statusUpdateEntries.all()) {
+      const href = await entry.getByRole('link').first().getAttribute('href');
+      const segments = (href ?? '').split('/').filter(Boolean);
+      // `.curr-status` wraps the status badge, which has no role.
+      const status = (await entry.locator('.curr-status').innerText()).trim();
+
+      entries.push({ id: segments.slice(-2).join('/'), status });
+    }
+
+    return entries;
   }
 }

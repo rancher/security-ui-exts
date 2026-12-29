@@ -6,17 +6,14 @@ import { test, expect } from '../../fixture/fixture';
 // One test per area (list, rows and row menu, create form, detail page) so each costs a single page load.
 // Soft assertions report every missing element; hard ones guard the clicks that later steps depend on.
 test.describe('VEX Management', { tag: '@ui' }, () => {
-  test.beforeEach(async({ vexManagementPage }) => {
-    await vexManagementPage.goto();
-    await vexManagementPage.expectLoaded();
-  });
-
   test('page loads with the "VEX Management" heading', { tag: '@smoke' }, async({ vexManagementPage }) => {
+    await vexManagementPage.open();
     await expect(vexManagementPage.page).toHaveURL(/sbomscanner\.kubewarden\.io\.vexhub$/);
     await expect(vexManagementPage.heading).toBeVisible();
   });
 
   test('shows the list page controls and vex hub table', async({ vexManagementPage }) => {
+    await vexManagementPage.open();
     await test.step('Create button', async() => {
       await expect.soft(vexManagementPage.createButton).toBeVisible();
     });
@@ -40,6 +37,7 @@ test.describe('VEX Management', { tag: '@ui' }, () => {
   });
 
   test('shows the row status, uri link and row action menu', { tag: '@needs-data' }, async({ vexManagementPage }) => {
+    await vexManagementPage.open();
     const firstRow = vexManagementPage.table.rows.first();
 
     await test.step('status and uri link', async() => {
@@ -57,6 +55,7 @@ test.describe('VEX Management', { tag: '@ui' }, () => {
   });
 
   test('shows the create form defaults and returns to the list on cancel', async({ vexManagementPage }) => {
+    await vexManagementPage.open();
     await vexManagementPage.openCreateForm();
     const form = vexManagementPage.createForm;
 
@@ -87,6 +86,7 @@ test.describe('VEX Management', { tag: '@ui' }, () => {
   });
 
   test('shows the vex hub detail page', { tag: '@needs-data' }, async({ vexManagementPage }) => {
+    await vexManagementPage.open();
     await vexManagementPage.openFirstVexHub();
     const detail = vexManagementPage.detail;
 

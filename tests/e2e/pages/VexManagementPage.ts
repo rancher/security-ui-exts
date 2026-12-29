@@ -75,6 +75,13 @@ export class VexManagementPage {
     };
   }
 
+  // Standard start of a test: navigate and wait for the heading. Use goto() instead when something
+  // (a listener, a route) must be set up before the page loads.
+  async open() {
+    await this.goto();
+    await this.expectLoaded();
+  }
+
   async goto() {
     await this.page.goto(this.url);
   }

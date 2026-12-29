@@ -104,3 +104,45 @@ One scenario = one test; each numbered step = one `test.step` with soft assertio
     - expect: Items are Edit Config, Edit YAML, Clone, Delete
     - Press Escape
     - expect: Menu is closed
+
+#### 1.6. progress tooltips never show Undefined
+
+**File:** `tests/ui/registries.spec.ts`
+
+**Tags:** @ui @needs-data
+
+Regression test for #841. The tooltips are CSS hover overlays (`.message-hover-overlay`) inside the cell, not
+`role="tooltip"` popovers; they stay in the DOM while hidden.
+
+**Steps:**
+  1. Find the `e2e-seed` row (row `default/e2e-seed`, not by index)
+    - expect: The row is visible (hard assertion - later steps depend on it)
+  2. Progress tooltip
+    - Hover the Progress value (a percentage)
+    - expect: The Progress tooltip becomes visible
+    - expect: Its text does not match /undefined/i (e.g. 'Images scanned: 1 / Images found: 1'; don't assert the numbers)
+  3. Previous scan tooltip
+    - expect: If the cell has a percentage value: hover it, the Previous scan tooltip becomes visible, and its text does not match /undefined/i
+    - expect: If it has none (the seed has a single scan, so the cell reads 'n/a'): assert explicitly that the cell reads 'n/a' and has no tooltip
+  4. the row never contains "undefined"
+    - expect: The row's text, including the hidden tooltips, does not match /undefined/i
+
+#### 1.7. latest status updates match the registry table
+
+**File:** `tests/ui/registries.spec.ts`
+
+**Tags:** @ui @needs-data
+
+Regression test for #760. Each panel entry reads `<registry> <uri> <previous status> > <current status> <time>`; the
+registry link's href holds `<namespace>/<name>`, so entries are matched to table rows by namespace and name. The
+panel pads itself with empty placeholders when it has fewer than 5 entries; skip those.
+
+**Steps:**
+  1. read the latest status updates entries
+    - expect: 'Latest status updates' panel is visible
+    - Read each entry's `<namespace>/<name>` and its current status (the badge after '>')
+    - expect: At least one entry was read (hard assertion)
+  2. every entry's status matches the table
+    - expect: For each entry, the table row for that `<namespace>/<name>` is visible
+    - expect: That row's Status equals the entry's current status
+    - expect: Note: Never assert the update times or counts

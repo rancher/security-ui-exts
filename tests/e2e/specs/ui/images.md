@@ -58,3 +58,91 @@ covered by 1.3, which runs with seeded images.
     - expect: Severity, In use, Repository, Registry and Platform filters all show 'Any'
   4. "Download full report" is enabled
     - expect: 'Download full report' button is enabled
+
+#### 1.4. requests report summaries only
+
+**File:** `tests/ui/images.spec.ts`
+
+**Tags:** @ui
+
+Regression test for #832: the Images list must not download full vulnerability reports (`report.results`) or
+`managedFields`. The check is on the request, not on rows, so it must pass on an empty cluster.
+
+**Steps:**
+  1. Register a listener for the vulnerability report list request, then navigate to /imageScanner/images
+    - expect: The listener is registered before `page.goto`, so the request fired during page load is not missed
+    - expect: It matches only the list URL (path ends in `/storage.sbomscanner.kubewarden.io.vulnerabilityreports`), not single-report URLs (`.../vulnerabilityreports/<ns>/<name>`)
+    - expect: Page heading reads 'Images'
+  2. the list request asks for summaries only
+    - expect: A list request to `storage.sbomscanner.kubewarden.io.vulnerabilityreports` was made (even when the table is empty)
+    - expect: Its URL contains `exclude=metadata.managedFields`
+    - expect: Its URL contains `exclude=report.results`
+    - expect: Note: The URL also carries `pagesize=100000`; do not assert on it or on parameter order
+    - expect: Note: Do not click Download full report or open an image - those fetch full reports by design
+
+#### 1.5. image rows can be selected and unselected
+
+**File:** `tests/ui/images.spec.ts`
+
+**Tags:** @ui @needs-data
+
+Regression test for #861: a selected row could not be unselected. Selecting only changes client-side state; never click
+either report button. The list is not paginated, and there is no "N selected" text.
+
+**Steps:**
+  1. Wait for the table to show image rows
+    - expect: At least one image row is visible
+    - expect: The first row's checkbox is unchecked and 'Download custom report' is disabled
+  2. select and unselect the first row
+    - expect: After clicking the first row's checkbox it is checked and 'Download custom report' is enabled
+    - expect: After clicking it again it is unchecked and 'Download custom report' is disabled
+  3. select all and unselect all
+    - expect: After clicking the header checkbox ('Table group selection checkbox') it is checked, no row checkbox is unchecked, and 'Download custom report' is enabled
+    - expect: After clicking it again it is unchecked, no row checkbox is checked, and 'Download custom report' is disabled
+
+#### 1.6. table and filters stay visible after loading
+
+**File:** `tests/ui/images.spec.ts`
+
+**Tags:** @ui @needs-data
+
+Regression test for #847: on first load the table and filters disappeared for 1-2 seconds and the console logged
+`TypeError: 'set' on proxy: trap returned falsish for property 'imageReference'`.
+
+**Steps:**
+  1. Start collecting console errors and page errors, then navigate to /imageScanner/images
+    - expect: The collector is registered before `page.goto`
+    - expect: At least one image row is visible
+  2. the table and filters stay visible
+    - expect: Sampled every 250 ms for 3 seconds (a polling assertion, not a sleep), the table, its first row, the search box and the Severity, In use, Repository, Registry and Platform filters are visible in every sample
+  3. no imageReference error is logged
+    - expect: No collected console or page error mentions `imageReference`
+    - expect: Note: Do not assert zero console errors; Rancher logs an unrelated "Can not add a notification with the same id" error
+
+#### 1.7. table sorts and groups by repository
+
+**File:** `tests/ui/images.spec.ts`
+
+**Tags:** @ui @needs-data
+
+Regression test for #863 (the forked table was replaced by the shell's). The table starts sorted ascending by Image
+reference and is not paginated, so the sort covers every row. Image references repeat once per platform.
+
+**Steps:**
+  1. Wait for the table to show image rows
+    - expect: At least one image row is visible
+    - expect: The 'Image reference' header is sorted ascending (`aria-sort`)
+  2. sort by image reference descending (skipped, with a message, if there are fewer than 2 distinct image references)
+    - expect: After clicking the 'Image reference' header it is sorted descending
+    - expect: The first row's image reference changed, and the rows are in descending order
+  3. sort by image reference ascending (same skip condition)
+    - expect: After clicking the header again it is sorted ascending and the rows are in the reverse order of step 2
+  4. group by repository
+    - expect: After checking 'Group by repository' it is checked, the Repository, Vulnerabilities and Registry headers are shown, and Image reference is not
+    - expect: At least one group row is visible
+  5. expand and collapse a group
+    - expect: After clicking the first group's expand toggle, a sub-table with an 'Image reference' header and at least one image row is shown
+    - expect: After clicking the toggle again, the sub-table is gone
+  6. ungroup
+    - expect: After unchecking 'Group by repository' it is unchecked, the Image reference and Digest headers are back, Vulnerabilities is gone, and image rows are visible
+    - expect: Note: Do not assert row or group counts

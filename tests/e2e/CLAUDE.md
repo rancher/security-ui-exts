@@ -50,7 +50,8 @@ tests/e2e/
 - `@needs-data` tests may rely only on what `data.setup.ts` seeds (registry `e2e-seed`, one completed
   scan, its images) plus the VEX hubs SBOMScanner installs by default. Seed more data there, via the API -
   never create data through the UI inside a `@ui` test.
-- Navigate with `page.goto(pageObject.url)` in each test; only `navigation.spec.ts` uses the side menu.
+- Every test navigates for itself, as its first step: `await imagesPage.open()` (see Page objects below). Only
+  `navigation.spec.ts` uses the side menu.
 - Each test is independent — no ordering, no shared state between tests.
 
 ## Test structure: one scenario per area
@@ -66,8 +67,11 @@ test per element. Per spec:
   enabled before clicking it).
 - Keep `@needs-data` checks in their own tests. Never put them in a test that must pass on an empty
   cluster, otherwise the tag filter can't exclude them.
-- Open forms or detail pages inside the test (`await registriesPage.openCreateForm()`), not in a
-  nested `beforeEach`.
+- No `beforeEach`/`beforeAll` that navigates or opens a form or detail page. Do it inside the test
+  (`await registriesPage.openCreateForm()`). Navigating in a hook hides the starting point of each test and is
+  too late to attach listeners (`page.waitForRequest`, console/page errors, routes) that must see the page load.
+  A hook is fine for work that is not navigation, such as a shared route mock.
+- One `test.describe` per page; don't split it to work around hooks.
 - `navigation.spec.ts` is the exception: one test per side-menu entry.
 
 ## Locators and waiting
@@ -77,7 +81,10 @@ test per element. Per spec:
 - Locators are `readonly` `Locator` properties on the page object, built in the constructor.
 - Use web-first assertions (`await expect(locator).toBeVisible()`). No `waitForTimeout`, no `delay()`,
   no `setTimeout`. Always `await` every `expect`.
-- Page objects expose a `url`, a `goto()`, and an `expectLoaded()` that asserts the heading.
+- Page objects expose a `url`, a `goto()`, an `expectLoaded()` that asserts the heading, and
+  `open()` (= `goto()` + `expectLoaded()`), the normal first line of a test.
+  When a listener, console/page-error collector or route must see the page load, set it up first, then call
+  `goto()` and `expectLoaded()` (or `open()`) afterwards.
   Keep other assertions in the spec, not hidden inside page-object helpers.
 - No `console.log` banners; use `test.step()` if a test needs structure in the report.
 

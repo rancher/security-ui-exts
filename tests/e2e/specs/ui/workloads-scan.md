@@ -52,3 +52,19 @@ One scenario = one test; each numbered step = one `test.step` with soft assertio
   6. Cancel and Save buttons
     - expect: Cancel is enabled and Save (edit) or Create (fresh install) is visible
     - expect: Note: Do not click it
+
+#### 1.3. links to the SUSE documentation
+
+**File:** `tests/ui/workloads-scan.spec.ts`
+
+**Tags:** @ui
+
+Regression test for #771: the info banner's documentation link must point at the Workloads Scan page of the SUSE docs.
+
+**Steps:**
+  1. Navigate to /imageScanner/sbomscanner.kubewarden.io.workloadscanconfiguration
+    - expect: Heading reads 'Workloads Scan Configuration' (edit or create mode)
+  2. documentation link target
+    - expect: The 'documentation' link in the info banner is visible (its accessible name includes a hidden 'Opens in a new tab' prefix)
+    - expect: Its `href` is exactly `https://documentation.suse.com/cloudnative/vulnerability-scanner/latest/en/user-guide/scanning-workloads.html`
+    - expect: Note: Do not click the link and do not request the URL

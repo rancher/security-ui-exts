@@ -4,17 +4,14 @@
 import { test, expect } from '../../fixture/fixture';
 
 test.describe('Dashboard', { tag: '@ui' }, () => {
-  test.beforeEach(async({ dashboardPage }) => {
-    await dashboardPage.goto();
-    await dashboardPage.expectLoaded();
-  });
-
   test('loads the dashboard or its empty state', { tag: '@smoke' }, async({ dashboardPage }) => {
+    await dashboardPage.open();
     await expect(dashboardPage.page).toHaveURL(/imageScanner\/dashboard/);
   });
 
   // One page load, one step per area; soft assertions report every missing element, not just the first.
   test('shows the header, registry filter and scanning stats', { tag: '@needs-data' }, async({ dashboardPage }) => {
+    await dashboardPage.open();
     await test.step('header', async() => {
       await expect.soft(dashboardPage.title).toContainText('Dashboard');
       await expect.soft(dashboardPage.subtitle).toBeVisible();

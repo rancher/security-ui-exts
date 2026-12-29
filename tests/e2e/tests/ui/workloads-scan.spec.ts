@@ -5,12 +5,8 @@ import { test, expect } from '../../fixture/fixture';
 
 // Read-only: this page edits live cluster config, so never tick, select, type or Save.
 test.describe('Workloads Scan', { tag: '@ui' }, () => {
-  test.beforeEach(async({ workloadsScanPage }) => {
-    await workloadsScanPage.goto();
-    await workloadsScanPage.expectLoaded();
-  });
-
   test('page loads with the heading and a status badge', { tag: '@smoke' }, async({ workloadsScanPage }) => {
+    await workloadsScanPage.open();
     await expect(workloadsScanPage.page).toHaveURL(workloadsScanPage.formUrl);
     // Active/Inactive once a configuration exists, Create on a fresh install.
     await expect(workloadsScanPage.heading).toHaveText(/^Workloads Scan Configuration\s+(Active|Inactive|Create)$/);
@@ -18,6 +14,7 @@ test.describe('Workloads Scan', { tag: '@ui' }, () => {
 
   // One page load, one step per form section; soft assertions report every missing element, not just the first.
   test('shows every section of the configuration form', async({ workloadsScanPage }) => {
+    await workloadsScanPage.open();
     await test.step('info banner and Enabled checkbox', async() => {
       await expect.soft(workloadsScanPage.infoBanner).toBeVisible();
       await expect.soft(workloadsScanPage.documentationLink).toBeVisible();
@@ -56,5 +53,15 @@ test.describe('Workloads Scan', { tag: '@ui' }, () => {
       await expect.soft(workloadsScanPage.cancelButton).toBeEnabled();
       await expect.soft(workloadsScanPage.saveButton).toBeVisible();
     });
+  });
+
+  // Regression for #771: the banner must link to the Workloads Scan page of the SUSE docs. The link is never clicked.
+  test('links to the SUSE documentation', async({ workloadsScanPage }) => {
+    await workloadsScanPage.open();
+    await expect(workloadsScanPage.documentationLink).toBeVisible();
+    await expect(workloadsScanPage.documentationLink).toHaveAttribute(
+      'href',
+      'https://documentation.suse.com/cloudnative/vulnerability-scanner/latest/en/user-guide/scanning-workloads.html'
+    );
   });
 });

@@ -6,17 +6,14 @@ import { test, expect } from '../../fixture/fixture';
 // One test per area (list, row menu, create form, detail page) so each costs a single page load.
 // Soft assertions report every missing element; hard ones guard the clicks that later steps depend on.
 test.describe('Registries Configuration', { tag: '@ui' }, () => {
-  test.beforeEach(async({ registriesPage }) => {
-    await registriesPage.goto();
-    await registriesPage.expectLoaded();
-  });
-
   test('page loads with the "Registries Configuration" heading', { tag: '@smoke' }, async({ registriesPage }) => {
+    await registriesPage.open();
     await expect(registriesPage.page).toHaveURL(/sbomscanner\.kubewarden\.io\.registry$/);
     await expect(registriesPage.heading).toBeVisible();
   });
 
   test('shows the list page controls and registry table', async({ registriesPage }) => {
+    await registriesPage.open();
     await test.step('Create button', async() => {
       await expect.soft(registriesPage.createButton).toBeVisible();
     });
@@ -45,6 +42,7 @@ test.describe('Registries Configuration', { tag: '@ui' }, () => {
   });
 
   test('shows the status panels and the row action menu', { tag: '@needs-data' }, async({ registriesPage }) => {
+    await registriesPage.open();
     await test.step('status panels', async() => {
       await expect.soft(registriesPage.latestStatusUpdatesPanel).toBeVisible();
       await expect.soft(registriesPage.statusDistributionPanel).toBeVisible();
@@ -59,6 +57,7 @@ test.describe('Registries Configuration', { tag: '@ui' }, () => {
   });
 
   test('shows the create form defaults and returns to the list on cancel', async({ registriesPage }) => {
+    await registriesPage.open();
     await registriesPage.openCreateForm();
     const form = registriesPage.createForm;
 
@@ -101,6 +100,7 @@ test.describe('Registries Configuration', { tag: '@ui' }, () => {
   });
 
   test('shows the registry detail page', { tag: '@needs-data' }, async({ registriesPage }) => {
+    await registriesPage.open();
     await registriesPage.openFirstRegistry();
     const detail = registriesPage.detail;
 
@@ -129,6 +129,63 @@ test.describe('Registries Configuration', { tag: '@ui' }, () => {
       await expect.soft(registriesPage.actionMenu.items).toHaveText(['Edit Config', 'Edit YAML', 'Clone', 'Delete']);
       await registriesPage.actionMenu.close();
       await expect.soft(registriesPage.actionMenu.menu).toBeHidden();
+    });
+  });
+
+  // Regression for #841: the Progress and Previous scan tooltips showed "Undefined" image counts.
+  test('progress tooltips never show Undefined', { tag: '@needs-data' }, async({ registriesPage }) => {
+    await registriesPage.open();
+    const seed = registriesPage.registryRow('default/e2e-seed');
+
+    await expect(seed.row).toBeVisible();
+
+    await test.step('Progress tooltip', async() => {
+      await registriesPage.showTooltip(seed.progressValue, seed.progressTooltip);
+      await expect.soft(seed.progressTooltip).toBeVisible();
+      // Proves we read the real tooltip and not an empty element.
+      await expect.soft(seed.progressTooltip).toContainText(/Images (scanned|found):/);
+      await expect.soft(seed.progressTooltip).not.toHaveText(/undefined/i);
+    });
+
+    await test.step('Previous scan tooltip', async() => {
+      if (await seed.previousScanValue.count() > 0) {
+        await registriesPage.showTooltip(seed.previousScanValue, seed.previousScanTooltip);
+        await expect.soft(seed.previousScanTooltip).toBeVisible();
+        await expect.soft(seed.previousScanTooltip).toContainText(/Images (scanned|found):/);
+        await expect.soft(seed.previousScanTooltip).not.toHaveText(/undefined/i);
+      } else {
+        // A single seeded scan means there is no previous scan, so there is no value to hover and no tooltip.
+        await expect.soft(seed.previousScan).toHaveText('n/a');
+        await expect.soft(seed.previousScanTooltip).toHaveCount(0);
+      }
+    });
+
+    await test.step('the row never contains "undefined"', async() => {
+      // textContent includes the hidden hover overlays.
+      await expect.soft(seed.row).not.toContainText(/undefined/i);
+    });
+  });
+
+  // Regression for #760: the panel showed "Scheduled" while the table showed "Pending" for the same registry.
+  test('latest status updates match the registry table', { tag: '@needs-data' }, async({ registriesPage }) => {
+    await registriesPage.open();
+    const entries = await test.step('read the latest status updates entries', async() => {
+      await expect(registriesPage.latestStatusUpdatesPanel).toBeVisible();
+      await expect(registriesPage.statusUpdateEntries.first()).toBeVisible();
+      const read = await registriesPage.readStatusUpdates();
+
+      await expect(read.length).toBeGreaterThan(0);
+
+      return read;
+    });
+
+    await test.step('every entry\'s status matches the table', async() => {
+      for (const { id, status } of entries) {
+        const registry = registriesPage.registryRow(id);
+
+        await expect.soft(registry.row, `table row ${ id }`).toBeVisible();
+        await expect.soft(registry.status, `status of ${ id }`).toHaveText(status);
+      }
     });
   });
 });
