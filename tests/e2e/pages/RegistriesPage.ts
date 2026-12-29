@@ -3,6 +3,8 @@ import { ActionMenu } from './components/ActionMenu';
 import { SortableTable } from './components/SortableTable';
 import { filterSelect, filterTextbox, labeledSelect } from './components/form';
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // SBOMScanner "Vulnerability Scanner > Advanced > Registries configuration": list, Create form and detail page.
 export class RegistriesPage {
   readonly url = '/dashboard/c/local/imageScanner/sbomscanner.kubewarden.io.registry';
@@ -145,7 +147,7 @@ export class RegistriesPage {
   // Table columns: 0 Registry, 1 Namespace, 2 URI, 3 Repositories, 4 Scan interval, 5 Status, 6 Progress, 7 Previous scan.
   // `id` is "<namespace>/<name>".
   registryRow(id: string) {
-    const checkbox = this.page.getByRole('checkbox', { name: `Table row selection checkbox for item ${ id }`, exact: true });
+    const checkbox = this.page.getByRole('checkbox', { name: new RegExp(`^(Table row selection checkbox for item|Select) ${ escapeRegExp(id) }$`) });
     const row = this.page.getByRole('main').getByRole('row').filter({ has: checkbox });
     const status = row.getByTestId(/^sortable-cell-\d+-5$/);
     const progress = row.getByTestId(/^sortable-cell-\d+-6$/);
